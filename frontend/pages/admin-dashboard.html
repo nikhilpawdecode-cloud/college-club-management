@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - College Club Management System</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <a href="../index.html">ClubManager</a>
+        </div>
+        <div class="navbar-user">
+            <span id="userName"></span>
+            <button onclick="logout()" class="btn btn-outline">Logout</button>
+        </div>
+    </nav>
+
+    <div class="dashboard-container">
+        <aside class="sidebar">
+            <nav class="sidebar-nav">
+                <ul>
+                    <li><a href="#dashboard" class="active"><i class="fas fa-home"></i> Dashboard</a></li>
+                    <li><a href="clubs.html"><i class="fas fa-users"></i> Clubs</a></li>
+                    <li><a href="events.html"><i class="fas fa-calendar"></i> Events</a></li>
+                    <li><a href="#members"><i class="fas fa-user-friends"></i> Members</a></li>
+                    <li><a href="#requests"><i class="fas fa-clock"></i> Pending Requests</a></li>
+                    <li><a href="profile.html"><i class="fas fa-user"></i> Profile</a></li>
+                </ul>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <div id="dashboard">
+                <h1>Admin Dashboard</h1>
+                
+                <!-- Stats Cards -->
+                <div class="grid-4" id="statsContainer">
+                    <div class="stats-card">
+                        <div class="stats-number" id="totalClubs">0</div>
+                        <div class="stats-label">Total Clubs</div>
+                    </div>
+                    <div class="stats-card" style="background: linear-gradient(135deg, #4cc9f0, #4895ef);">
+                        <div class="stats-number" id="totalMembers">0</div>
+                        <div class="stats-label">Total Members</div>
+                    </div>
+                    <div class="stats-card" style="background: linear-gradient(135deg, #f72585, #b5179e);">
+                        <div class="stats-number" id="totalEvents">0</div>
+                        <div class="stats-label">Total Events</div>
+                    </div>
+                    <div class="stats-card" style="background: linear-gradient(135deg, #f8961e, #f3722c);">
+                        <div class="stats-number" id="pendingRequests">0</div>
+                        <div class="stats-label">Pending Requests</div>
+                    </div>
+                </div>
+
+                <!-- Quick Actions -->
+                <section class="mt-4">
+                    <h2>Quick Actions</h2>
+                    <div class="grid-3">
+                        <button class="btn btn-primary" onclick="openCreateClubModal()">
+                            <i class="fas fa-plus"></i> Create New Club
+                        </button>
+                        <button class="btn btn-success" onclick="openCreateEventModal()">
+                            <i class="fas fa-calendar-plus"></i> Create New Event
+                        </button>
+                        <button class="btn btn-warning" onclick="window.location.href='#requests'">
+                            <i class="fas fa-clock"></i> Review Requests
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Pending Membership Requests -->
+                <section class="mt-4" id="requests">
+                    <h2>Pending Membership Requests</h2>
+                    <div class="table-responsive">
+                        <table id="pendingRequestsTable">
+                            <thead>
+                                <tr>
+                                    <th>Student</th>
+                                    <th>Club</th>
+                                    <th>Requested Date</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pendingRequestsBody">
+                                <!-- Requests will be loaded here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Recent Events -->
+                <section class="mt-4">
+                    <h2>Recent Events</h2>
+                    <div class="grid-3" id="recentEventsContainer">
+                        <!-- Events will be loaded here -->
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Create Club Modal -->
+    <div id="createClubModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeCreateClubModal()">&times;</span>
+            <h2>Create New Club</h2>
+            <form id="createClubForm">
+                <div class="form-group">
+                    <label class="form-label">Club Name</label>
+                    <input type="text" id="clubName" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Description</label>
+                    <textarea id="clubDescription" class="form-control" rows="4" required></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Category</label>
+                    <select id="clubCategory" class="form-control" required>
+                        <option value="Technical">Technical</option>
+                        <option value="Cultural">Cultural</option>
+                        <option value="Sports">Sports</option>
+                        <option value="Academic">Academic</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Faculty Coordinator</label>
+                    <select id="facultyCoordinator" class="form-control">
+                        <!-- Options will be loaded here -->
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Student Head</label>
+                    <select id="studentHead" class="form-control">
+                        <!-- Options will be loaded here -->
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Create Club</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('token');
+        const user = JSON.parse(localStorage.getItem('user'));
+
+        if (!token || user.role !== 'admin') {
+            window.location.href = 'login.html';
+        }
+
+        document.getElementById('userName').textContent = user.name;
+
+        // Load admin dashboard data
+        async function loadDashboard() {
+            try {
+                // Get statistics
+                const statsResponse = await fetch('http://localhost:5000/api/users/admin/stats', {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                const statsData = await statsResponse.json();
+                
+                document.getElementById('totalClubs').textContent = statsData.totalClubs || 0;
+                document.getElementById('totalMembers').textContent = statsData.totalMembers || 0;
+                document.getElementById('totalEvents').textContent = statsData.totalEvents || 0;
+                document.getElementById('pendingRequests').textContent = statsData.pendingRequests || 0;
+
+                // Load pending membership requests
+                const requestsResponse = await fetch('http://localhost:5000/api/users/pending-membership-requests', {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                const requestsData = await requestsResponse.json();
+                
+                const requestsBody = document.getElementById('pendingRequestsBody');
+                if (requestsData.requests && requestsData.requests.length > 0) {
+                    requestsBody.innerHTML = requestsData.requests.map(request => `
+                        <tr>
+                            <td>${request.user.name} (${request.user.studentId})</td>
+                            <td>${request.club.name}</td>
+                            <td>${new Date(request.joinedDate).toLocaleDateString()}</td>
+                            <td>
+                                <button onclick="handleMembershipRequest('${request._id}', 'approved')" class="btn btn-success btn-sm">
+                                    <i class="fas fa-check"></i> Approve
+                                </button>
+                                <button onclick="handleMembershipRequest('${request._id}', 'rejected')" class="btn btn-danger btn-sm">
+                                    <i class="fas fa-times"></i> Reject
+                                </button>
+                            </td>
+                        </tr>
+                    `).join('');
+                } else {
+                    requestsBody.innerHTML = '<tr><td colspan="4" class="text-center">No pending requests.</td></tr>';
+                }
+
+                // Load recent events
+                const eventsResponse = await fetch('http://localhost:5000/api/events?limit=3', {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                const eventsData = await eventsResponse.json();
+                
+                const eventsContainer = document.getElementById('recentEventsContainer');
+                if (eventsData.events && eventsData.events.length > 0) {
+                    eventsContainer.innerHTML = eventsData.events.map(event => `
+                        <div class="event-card">
+                            <img src="../images/${event.poster || 'default-event.jpg'}" alt="${event.title}" class="event-poster">
+                            <div class="event-details">
+                                <h3 class="event-title">${event.title}</h3>
+                                <p class="event-club">${event.club?.name}</p>
+                                <div class="event-meta">
+                                    <span><i class="fas fa-calendar"></i> ${new Date(event.date).toLocaleDateString()}</span>
+                                    <span><i class="fas fa-map-marker-alt"></i> ${event.venue}</span>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    eventsContainer.innerHTML = '<p>No events found.</p>';
+                }
+
+            } catch (error) {
+                console.error('Error loading dashboard:', error);
+            }
+        }
+
+        // Handle membership request approval/rejection
+        async function handleMembershipRequest(requestId, status) {
+            try {
+                const response = await fetch(`http://localhost:5000/api/users/membership-request/${requestId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ status })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    alert(`Request ${status} successfully!`);
+                    loadDashboard();
+                } else {
+                    alert(data.message);
+                }
+            } catch (error) {
+                alert('Failed to process request');
+            }
+        }
+
+        // Modal functions
+        function openCreateClubModal() {
+            document.getElementById('createClubModal').style.display = 'block';
+            loadFacultyAndHeads();
+        }
+
+        function closeCreateClubModal() {
+            document.getElementById('createClubModal').style.display = 'none';
+        }
+
+        // Load faculty and student heads for dropdown
+        async function loadFacultyAndHeads() {
+            try {
+                const response = await fetch('http://localhost:5000/api/users/faculty-and-heads', {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    const facultySelect = document.getElementById('facultyCoordinator');
+                    const studentSelect = document.getElementById('studentHead');
+                    
+                    facultySelect.innerHTML = '<option value="">Select Faculty</option>' + 
+                        data.faculty.map(f => `<option value="${f._id}">${f.name} (${f.email})</option>`).join('');
+                    
+                    studentSelect.innerHTML = '<option value="">Select Student Head</option>' + 
+                        data.students.map(s => `<option value="${s._id}">${s.name} (${s.studentId})</option>`).join('');
+                }
+            } catch (error) {
+                console.error('Error loading faculty and heads:', error);
+            }
+        }
+
+        // Create club form submission
+        document.getElementById('createClubForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const clubData = {
+                name: document.getElementById('clubName').value,
+                description: document.getElementById('clubDescription').value,
+                category: document.getElementById('clubCategory').value,
+                facultyCoordinator: document.getElementById('facultyCoordinator').value || null,
+                studentHead: document.getElementById('studentHead').value || null
+            };
+            
+            try {
+                const response = await fetch('http://localhost:5000/api/clubs', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify(clubData)
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    alert('Club created successfully!');
+                    closeCreateClubModal();
+                    loadDashboard();
+                } else {
+                    alert(data.message);
+                }
+            } catch (error) {
+                alert('Failed to create club');
+            }
+        });
+
+        // Logout function
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            window.location.href = '../index.html';
+        }
+
+        // Initialize dashboard
+        loadDashboard();
+    </script>
+</body>
+</html>

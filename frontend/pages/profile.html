@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile - College Club Management System</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <a href="../index.html">ClubManager</a>
+        </div>
+        <div class="navbar-user">
+            <span id="userName"></span>
+            <button onclick="logout()" class="btn btn-outline">Logout</button>
+        </div>
+    </nav>
+
+    <div class="dashboard-container">
+        <aside class="sidebar">
+            <nav class="sidebar-nav">
+                <ul>
+                    <li><a href="${user?.role === 'admin' ? 'admin-dashboard.html' : 'student-dashboard.html'}"><i class="fas fa-home"></i> Dashboard</a></li>
+                    <li><a href="clubs.html"><i class="fas fa-users"></i> Clubs</a></li>
+                    <li><a href="events.html"><i class="fas fa-calendar"></i> Events</a></li>
+                    <li><a href="profile.html" class="active"><i class="fas fa-user"></i> Profile</a></li>
+                </ul>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <div class="profile-header">
+                <img id="profileAvatar" src="../images/default-avatar.png" alt="Profile" class="profile-avatar">
+                <h1 id="profileName"></h1>
+                <p id="profileEmail"></p>
+                <p id="profileRole"></p>
+            </div>
+
+            <div class="grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+                <!-- Profile Information -->
+                <div class="card">
+                    <h2>Profile Information</h2>
+                    <form id="profileForm">
+                        <div class="form-group">
+                            <label class="form-label">Full Name</label>
+                            <input type="text" id="name" class="form-control" required>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">Email</label>
+                            <input type="email" id="email" class="form-control" readonly disabled>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">Student ID</label>
+                            <input type="text" id="studentId" class="form-control" readonly disabled>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">Department</label>
+                            <input type="text" id="department" class="form-control">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">Year</label>
+                            <select id="year" class="form-control">
+                                <option value="1">1st Year</option>
+                                <option value="2">2nd Year</option>
+                                <option value="3">3rd Year</option>
+                                <option value="4">4th Year</option>
+                                <option value="5">5th Year</option>
+                            </select>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-primary">Update Profile</button>
+                    </form>
+                </div>
+
+                <!-- Statistics -->
+                <div>
+                    <div class="card">
+                        <h2>Statistics</h2>
+                        <div class="stats-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                            <div class="stat-item" style="text-align: center; padding: 1rem; background: #f8f9fa; border-radius: 5px;">
+                                <div class="stat-number" id="joinedClubsCount" style="font-size: 2rem; font-weight: bold;">0</div>
+                                <div class="stat-label">Joined Clubs</div>
+                            </div>
+                            <div class="stat-item" style="text-align: center; padding: 1rem; background: #f8f9fa; border-radius: 5px;">
+                                <div class="stat-number" id="registeredEventsCount" style="font-size: 2rem; font-weight: bold;">0</div>
+                                <div class="stat-label">Registered Events</div>
+                            </div>
+                            <div class="stat-item" style="text-align: center; padding: 1rem; background: #f8f9fa; border-radius: 5px;">
+                                <div class="stat-number" id="pendingRequestsCount" style="font-size: 2rem; font-weight: bold;">0</div>
+                                <div class="stat-label">Pending Requests</div>
+                            </div>
+                            <div class="stat-item" style="text-align: center; padding: 1rem; background: #f8f9fa; border-radius: 5px;">
+                                <div class="stat-number" id="memberSince" style="font-size: 1rem;">2024</div>
+                                <div class="stat-label">Member Since</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mt-3">
+                        <h2>Recent Activity</h2>
+                        <div id="recentActivity">
+                            <!-- Activity will be loaded here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Change Password Section -->
+            <div class="card mt-3">
+                <h2>Change Password</h2>
+                <form id="passwordForm">
+                    <div class="form-group">
+                        <label class="form-label">Current Password</label>
+                        <input type="password" id="currentPassword" class="form-control" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">New Password</label>
+                        <input type="password" id="newPassword" class="form-control" required minlength="6">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Confirm New Password</label>
+                        <input type="password" id="confirmPassword" class="form-control" required>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary">Change Password</button>
+                </form>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('token');
+        const user = JSON.parse(localStorage.getItem('user'));
+
+        if (!token) {
+            window.location.href = 'login.html';
+        }
+
+        document.getElementById('userName').textContent = user.name;
+
+        // Load profile data
+        async function loadProfile() {
+            try {
+                const response = await fetch('http://localhost:5000/api/users/profile', {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    const profile = data.user;
+                    
+                    document.getElementById('profileName').textContent = profile.name;
+                    document.getElementById('profileEmail').textContent = profile.email;
+                    document.getElementById('profileRole').textContent = profile.role.charAt(0).toUpperCase() + profile.role.slice(1);
+                    
+                    if (profile.profilePicture) {
+                        document.getElementById('profileAvatar').src = `../images/${profile.profilePicture}`;
+                    }
+                    
+                    // Fill form
+                    document.getElementById('name').value = profile.name || '';
+                    document.getElementById('email').value = profile.email || '';
+                    document.getElementById('studentId').value = profile.studentId || '';
+                    document.getElementById('department').value = profile.department || '';
+                    document.getElementById('year').value = profile.year || '';
+                    
+                    // Update statistics
+                    if (profile.stats) {
+                        document.getElementById('joinedClubsCount').textContent = profile.stats.joinedClubs || 0;
+                        document.getElementById('registeredEventsCount').textContent = profile.stats.registeredEvents || 0;
+                        document.getElementById('pendingRequestsCount').textContent = profile.stats.pendingRequests || 0;
+                    }
+                    
+                    document.getElementById('memberSince').textContent = new Date(profile.createdAt).getFullYear();
+                    
+                    // Load recent activity
+                    loadRecentActivity();
+                }
+            } catch (error) {
+                console.error('Error loading profile:', error);
+            }
+        }
+
+        // Load recent activity
+        async function loadRecentActivity() {
+            try {
+                // Get recent notifications
+                const notificationsResponse = await fetch('http://localhost:5000/api/users/notifications', {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                
+                const notificationsData = await notificationsResponse.json();
+                
+                const activityContainer = document.getElementById('recentActivity');
+                
+                if (notificationsData.success && notificationsData.notifications.length > 0) {
+                    activityContainer.innerHTML = notificationsData.notifications.slice(0, 5).map(notif => `
+                        <div class="activity-item" style="padding: 0.5rem 0; border-bottom: 1px solid #eee;">
+                            <strong>${notif.title}</strong>
+                            <p>${notif.message}</p>
+                            <small>${new Date(notif.createdAt).toLocaleDateString()}</small>
+                        </div>
+                    `).join('');
+                } else {
+                    activityContainer.innerHTML = '<p>No recent activity.</p>';
+                }
+            } catch (error) {
+                console.error('Error loading activity:', error);
+            }
+        }
+
+        // Update profile
+        document.getElementById('profileForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const profileData = {
+                name: document.getElementById('name').value,
+                department: document.getElementById('department').value,
+                year: parseInt(document.getElementById('year').value)
+            };
+            
+            try {
+                const response = await fetch('http://localhost:5000/api/users/profile', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify(profileData)
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    alert('Profile updated successfully!');
+                    // Update displayed name
+                    document.getElementById('profileName').textContent = profileData.name;
+                    
+                    // Update localStorage
+                    const updatedUser = { ...user, name: profileData.name };
+                    localStorage.setItem('user', JSON.stringify(updatedUser));
+                } else {
+                    alert(data.message);
+                }
+            } catch (error) {
+                alert('Failed to update profile');
+            }
+        });
+
+        // Change password
+        document.getElementById('passwordForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const currentPassword = document.getElementById('currentPassword').value;
+            const newPassword = document.getElementById('newPassword').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+            
+            if (newPassword !== confirmPassword) {
+                alert('New passwords do not match');
+                return;
+            }
+            
+            if (newPassword.length < 6) {
+                alert('Password must be at least 6 characters long');
+                return;
+            }
+            
+            try {
+                const response = await fetch('http://localhost:5000/api/users/change-password', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ currentPassword, newPassword })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    alert('Password changed successfully!');
+                    document.getElementById('passwordForm').reset();
+                } else {
+                    alert(data.message);
+                }
+            } catch (error) {
+                alert('Failed to change password');
+            }
+        });
+
+        // Logout function
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            window.location.href = '../index.html';
+        }
+
+        // Initialize
+        loadProfile();
+    </script>
+</body>
+</html>
